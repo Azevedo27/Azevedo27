@@ -23,8 +23,11 @@ function palco(onde, id) {
       boneco = new Boneco(matchMedia('(prefers-reduced-motion: reduce)').matches);
       boneco.tela.setAttribute('role', 'img');
       boneco.moldura = document.createElement('div');
-      boneco.moldura.innerHTML = `<p class="legenda"><i></i><span></span></p><div class="ctrl"><button type="button" data-a="tocar"></button><button type="button" data-a="lento" aria-pressed="false">Lento</button><button type="button" data-g="10">Frente</button><button type="button" data-g="85">Lado</button><button type="button" data-g="180">Costas</button></div>`;
+      boneco.moldura.innerHTML = `<p class="legenda"><i></i><span></span></p><p class="falha" role="status">Carregando o modelo 3D…</p><p class="credito">Mapa muscular: Z-Anatomy / BodyParts3D, CC BY-SA 4.0. Corpo: MakeHuman, CC0.</p><div class="ctrl"><button type="button" data-a="tocar"></button><button type="button" data-a="lento" aria-pressed="false">Lento</button><button type="button" data-g="10">Frente</button><button type="button" data-g="85">Lado</button><button type="button" data-g="180">Costas</button></div>`;
       boneco.moldura.prepend(boneco.tela);
+      const espera = boneco.moldura.querySelector('.falha');
+      boneco.carregar('modelo/corpo.bin', b => espera.textContent = `Carregando o modelo 3D… ${br(b / 1e6)} de 2,2 MB`)
+        .then(() => espera.remove(), () => espera.textContent = 'O modelo 3D não carregou. Recarregue a página; o passo a passo em texto continua disponível.');
       boneco.moldura.onclick = e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.g) boneco.virar(+b.dataset.g);

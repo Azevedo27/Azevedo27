@@ -14,7 +14,8 @@ Aplicativo de musculação que monta a ficha com os equipamentos da academia do 
 | `js/dados.js` | Equipamentos, exercícios e parâmetros de cada objetivo |
 | `js/gerador.js` | Regras que montam a ficha, as trocas e a progressão |
 | `js/movimentos.js` | Pose inicial e final de cada exercício |
-| `js/boneco.js` | Boneco 3D (three.js) |
+| `js/boneco.js` | Move e desenha o corpo 3D (three.js) |
+| `modelo/corpo.bin` | Corpo com esqueleto e mapa muscular, gerado por `ferramentas/converter_modelo.py` |
 | `js/midia.js` | Foto e vídeo para identificar equipamentos |
 | `js/dadosusuario.js` | Gravação no navegador e na conta |
 | `js/app.js` | Telas |
@@ -23,6 +24,9 @@ Aplicativo de musculação que monta a ficha com os equipamentos da academia do 
 - A ficha sai de regras fixas, sem custo de uso. A IA entra só na identificação por imagem.
 - Do vídeo são extraídos alguns quadros no próprio aparelho; o vídeo inteiro não é enviado.
 - A identificação por imagem e a gravação na conta funcionam somente com o app publicado no Claude. Fora dele, os dados ficam no navegador e os equipamentos são marcados à mão.
+
+## Licença do modelo 3D
+O corpo vem do pacote npm `ecorche-body` 0.3.2. A malha é do MakeHuman (CC0) e o mapa muscular é do Z-Anatomy / BodyParts3D (CC BY-SA 4.0). `corpo.bin` é uma versão adaptada, sob a mesma CC BY-SA 4.0. O crédito precisa continuar visível na tela. Detalhes em `app/modelo/LICENSE.md`.
 
 ## Rodar e testar
 ```
