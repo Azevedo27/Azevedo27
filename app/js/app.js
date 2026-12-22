@@ -7,12 +7,13 @@ const copia = o => JSON.parse(JSON.stringify(o));
 const VISTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M4 13l5.5 5.5L20 6.5"/></svg>';
 const nomeEquip = x => x.equip.length ? x.equip.map(q => EQUIPAMENTOS.find(e => e.id === q).nome).join(' + ') : 'Peso do corpo';
 
+const CORPOS = { masculino: ['Masculino', 'modelo/corpo.bin'], feminino: ['Feminino', 'modelo/corpo-feminino.bin'] };
 let boneco, form, exSel = 'agachamento', view = 'treino', fimDescanso = 0, som;
 const S = () => Loja.S, dia = () => S().ficha.dias[S().dia] || S().ficha.dias[0], item = () => dia().itens[Math.min(S().ex, dia().itens.length - 1)];
 
 function padrao() {
   const cfg = { equip: EQUIPAMENTOS.filter(e => e.tipico).map(e => e.id), objetivo: 'hipertrofia', nivel: 1, dias: 3, minutos: 45, restricoes: [] };
-  return { cfg, giro: 0, ficha: Gerador.gerar(cfg), dia: 0, ex: 0, rascunho: {}, inicio: 0, em: 0 };
+  return { cfg, giro: 0, ficha: Gerador.gerar(cfg), corpo: 'masculino', dia: 0, ex: 0, rascunho: {}, inicio: 0, em: 0 };
 }
 
 /* ---------- boneco ---------- */
@@ -23,11 +24,8 @@ function palco(onde, id) {
       boneco = new Boneco(matchMedia('(prefers-reduced-motion: reduce)').matches);
       boneco.tela.setAttribute('role', 'img');
       boneco.moldura = document.createElement('div');
-      boneco.moldura.innerHTML = `<p class="legenda"><i></i><span></span></p><p class="falha" role="status">Carregando o modelo 3D…</p><p class="credito">Mapa muscular: Z-Anatomy / BodyParts3D, CC BY-SA 4.0. Corpo: MakeHuman, CC0.</p><div class="ctrl"><button type="button" data-a="tocar"></button><button type="button" data-a="lento" aria-pressed="false">Lento</button><button type="button" data-g="10">Frente</button><button type="button" data-g="85">Lado</button><button type="button" data-g="180">Costas</button></div>`;
+      boneco.moldura.innerHTML = `<p class="legenda"><i></i><span></span></p><p class="falha" role="status">Carregando o modelo 3D…</p><p class="credito">Músculos: Z-Anatomy/BodyParts3D, CC BY-SA 4.0. Corpo: MakeHuman, CC0.</p><div class="ctrl"><button type="button" data-a="tocar"></button><button type="button" data-a="lento" aria-pressed="false">Lento</button><button type="button" data-g="10">Frente</button><button type="button" data-g="85">Lado</button><button type="button" data-g="180">Costas</button></div>`;
       boneco.moldura.prepend(boneco.tela);
-      const espera = boneco.moldura.querySelector('.falha');
-      boneco.carregar('modelo/corpo.bin', b => espera.textContent = `Carregando o modelo 3D… ${br(b / 1e6)} de 2,2 MB`)
-        .then(() => espera.remove(), () => espera.textContent = 'O modelo 3D não carregou. Recarregue a página; o passo a passo em texto continua disponível.');
       boneco.moldura.onclick = e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.g) boneco.virar(+b.dataset.g);
@@ -40,10 +38,19 @@ function palco(onde, id) {
   const x = EX[id];
   if (!boneco) { p.innerHTML = '<p class="falha">Este navegador não conseguiu abrir o 3D. O passo a passo em texto continua disponível.</p>'; return; }
   if (boneco.moldura.parentNode !== p) p.append(boneco.moldura);
-  if (boneco.id !== id) { boneco.id = id; boneco.mostrar(id, x.musculos); }
+  if (boneco.id !== id) boneco.mostrar(id, x.musculos);
+  vestirCorpo();
   boneco.medir(); rotulo();
   boneco.tela.setAttribute('aria-label', `Demonstração em 3D: ${x.nome}. Arraste para girar.`);
   boneco.moldura.querySelector('.legenda span').textContent = x.musculos.map(m => GRUPOS[m]).join(', ');
+}
+// Carrega o corpo escolhido no perfil; o anterior continua na tela até o novo chegar.
+function vestirCorpo() {
+  const c = CORPOS[S().corpo] ? S().corpo : 'masculino'; if (!boneco || boneco.corpoAtual === c) return;
+  boneco.corpoAtual = c; const e = boneco.moldura.querySelector('.falha'), aqui = () => boneco.corpoAtual === c;
+  e.hidden = false; e.textContent = 'Carregando o modelo 3D…';
+  boneco.carregar(CORPOS[c][1], b => { if (aqui()) e.textContent = `Carregando o modelo 3D… ${br(b / 1e6)} de 2,2 MB`; })
+    .then(() => { if (aqui()) e.hidden = true; }, () => { if (aqui()) { boneco.corpoAtual = null; e.textContent = 'O modelo 3D não carregou. Troque de tela para tentar de novo; o passo a passo em texto continua disponível.'; } });
 }
 const rotulo = () => boneco.moldura.querySelector('[data-a=tocar]').textContent = boneco.tocando ? 'Pausar' : 'Ver movimento';
 
@@ -153,6 +160,7 @@ const opcoes = (id, tipo, lista, sel) => $(id).innerHTML = lista.map(([v, t]) =>
 function telaMontar() {
   form = form || copia(S().cfg);
   $('equip').innerHTML = EQUIPAMENTOS.map(e => `<label><input type="checkbox" id="eq-${e.id}" name="equip" value="${e.id}" ${form.equip.includes(e.id) ? 'checked' : ''}><span>${e.nome}<small>${e.dica}</small></span></label>`).join('');
+  opcoes('corpo', 'radio', Object.entries(CORPOS).map(([k, c]) => [k, c[0]]), v => v === S().corpo);
   opcoes('objetivo', 'radio', Object.entries(OBJETIVOS).map(([k, o]) => [k, o.nome]), v => v === form.objetivo);
   opcoes('nivel', 'radio', Object.entries(NIVEIS), v => +v === form.nivel);
   opcoes('numdias', 'radio', [1, 2, 3, 4, 5, 6].map(n => [n, n]), v => v === form.dias);
@@ -162,6 +170,7 @@ function telaMontar() {
 }
 const previa = () => { const n = Gerador.disponiveis(form).length; $('previa').textContent = `${n} exercícios possíveis com estas escolhas.`; };
 $('form').onchange = e => {
+  if (e.target.name === 'corpo') { S().corpo = e.target.value; Loja.salvar(); return avisar(`Boneco ${e.target.value} selecionado.`, 'Ver treino', () => { location.hash = 'treino'; }); }
   const f = new FormData($('form'));
   form = { equip: f.getAll('equip'), objetivo: f.get('objetivo'), nivel: +f.get('nivel'), dias: +f.get('numdias'), minutos: +f.get('minutos'), restricoes: f.getAll('restricoes') }; previa();
 };

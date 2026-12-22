@@ -2,8 +2,8 @@
 {
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const v = a => V(a[0], a[1], a[2]);
-// Articulações do modelo em repouso (metros). Lado +x; o outro é espelhado.
-const REP = { q: [0, .947, -.002], lomb: [0, 1.092, -.015], torax: [0, 1.149, -.024], pesc: [0, 1.504, .015], cab: [0, 1.601, .047],
+// Articulações do modelo em repouso (metros). Lado +x; o outro é espelhado. Trocadas pelas do arquivo ao carregar um corpo.
+let REP = { q: [0, .947, -.002], lomb: [0, 1.092, -.015], torax: [0, 1.149, -.024], pesc: [0, 1.504, .015], cab: [0, 1.601, .047],
   clav: [.023, 1.429, .027], o: [.209, 1.401, .022], cot: [.382, 1.21, .019], pun: [.515, 1.084, .207], prox: [.565, 1.031, .294], dist: [.572, 1.002, .318], pol: [.517, 1.078, .256],
   h: [.108, .947, -.002], joe: [.143, .515, .031], tor: [.196, .072, .019] };
 // Posição de cada articulação na lista de ossos do arquivo do modelo.
@@ -47,7 +47,9 @@ const frenteCanela = (e1, e2, fc) => perp(e1, e2).add(perp(fc, e2).multiplyScala
 const frenteAnte = (d1, d2, fb) => perp(d1, d2).multiplyScalar(-1).add(perp(fb, d2).multiplyScalar(.3)).normalize();
 
 const R0 = {};
-for (const l of [1, -1]) {
+function usarEsqueleto(rep) {
+  REP = rep;
+  for (const l of [1, -1]) {
   const p = {}; for (const n in REP) p[n] = [REP[n][0] * l, REP[n][1], REP[n][2]];
   const d = (a, b) => v(p[b]).sub(v(p[a])).normalize(), Z = V(0, 0, 1);
   const r = R0[l] = { p, d1: d('o', 'cot'), d2: d('cot', 'pun'), e1: d('h', 'joe'), e2: d('joe', 'tor'), mao: d('pun', 'prox'), pe: V(l * .12, 0, 1).normalize() };
@@ -55,6 +57,8 @@ for (const l of [1, -1]) {
   const pol = perp(v(p.pol).sub(v(p.pun)), r.mao).normalize(); r.N = l > 0 ? r.mao.clone().cross(pol) : pol.clone().cross(r.mao);
   const L = (a, b) => v(p[a]).distanceTo(v(p[b])); r.braco = L('o', 'cot'); r.ante = L('cot', 'pun'); r.coxa = L('h', 'joe'); r.canela = L('joe', 'tor');
 }
+}
+usarEsqueleto(REP);
 
 // Devolve as posições (J) e, para cada osso, a rotação em relação ao repouso.
 function articular(P, m) {
@@ -64,8 +68,8 @@ function articular(P, m) {
   const olha = u.clone().addScaledVector(EIXO_Y, .55 * Math.max(0, Math.cos(P.t * Math.PI / 180)) * (P.t > 0 ? 1 : 0)), tc = Math.atan2(olha.z, olha.y) * 180 / Math.PI + (P.olhar || 0);
   const tn = (Math.abs(tc - P.t) > 180 ? P.t : (tc + P.t) / 2), Rn = rx(tn), Rc = rx(tc), cab = levar(pesc, Rn, REP.pesc, REP.cab);
   Object.assign(B, { 0: [J.q, Rq, REP.q], 1: [lomb, Rm, REP.lomb], 2: [torax, Rt, REP.torax], 3: [pesc, Rn, REP.pesc], 4: [cab, Rc, REP.cab] });
-  J.cabeca = levar(cab, Rc, REP.cab, [0, 1.68, .05]); J.topo = levar(cab, Rc, REP.cab, [0, 1.76, .05]);
-  J.nuca = levar(torax, Rt, REP.torax, [0, 1.475, -.095]);
+  J.cabeca = cab.clone().add(V(0, .08, 0).applyMatrix4(Rc)); J.topo = cab.clone().add(V(0, .16, 0).applyMatrix4(Rc));
+  J.nuca = pesc.clone().add(V(0, -.029, -.11).applyMatrix4(Rt));
   for (const l of [1, -1]) {
     const r = R0[l], p = r.p, id = OSSO[l];
     const pega = n => l > 0 ? P[n] : P[n + 'E'] || (P[n] && esp(P[n]));
@@ -123,11 +127,12 @@ const FIBRAS = `#include <common>
 varying float vSom; varying float vAtivo; varying vec3 vR;
 float volta(vec3 p, vec3 a, vec3 b, float n) { vec3 e = normalize(b - a), d = p - a; d -= e * dot(d, e); vec3 x = normalize(cross(e, vec3(0., 0., 1.))), y = cross(e, x); return atan(dot(d, y), dot(d, x)) * n + dot(p, e) * 14.; }
 float risco(float f) { float w = fwidth(f); return pow(.5 + .5 * sin(f), 3.) * (1. - smoothstep(.7, 2.2, w)); }
+uniform float uCab; uniform vec3 uH, uJ, uT, uO, uC, uP;
 float fibras(vec3 p) {
   p.x = abs(p.x); float r = 0.;
-  if (p.y < .9 && p.x < .3) { float j = smoothstep(.49, .54, p.y); r = mix(risco(volta(p, vec3(.143, .515, .031), vec3(.196, .072, .019), 26.)), risco(volta(p, vec3(.108, .947, -.002), vec3(.143, .515, .031), 40.)), j) * smoothstep(.1, .2, p.y) * (1. - .8 * smoothstep(.05, .0, abs(p.y - .515))); }
-  else if (p.x > .235) { float c = smoothstep(.36, .4, p.x); r = mix(risco(volta(p, vec3(.209, 1.401, .022), vec3(.382, 1.21, .019), 26.)), risco(volta(p, vec3(.382, 1.21, .019), vec3(.515, 1.084, .207), 22.)), c) * (1. - smoothstep(.48, .52, p.x)); }
-  else if (p.y < 1.46) { vec2 d = p.xy - vec2(.27, p.z > 0. ? 1.33 : 1.36); float leque = risco(atan(d.y, -d.x) * 70.), reto = risco(p.x * 330. + p.y * 60.); r = mix(reto, leque, smoothstep(1.12, 1.2, p.y)) * smoothstep(.9, .98, p.y) * .8; }
+  if (p.y < uH.y - .047 && p.x < .3) { float j = smoothstep(uJ.y - .025, uJ.y + .025, p.y); r = mix(risco(volta(p, uJ, uT, 26.)), risco(volta(p, uH, uJ, 40.)), j) * smoothstep(.1, .2, p.y) * (1. - .8 * smoothstep(.05, .0, abs(p.y - uJ.y))); }
+  else if (p.x > uO.x + .026) { float c = smoothstep(uC.x - .022, uC.x + .018, p.x); r = mix(risco(volta(p, uO, uC, 26.)), risco(volta(p, uC, uP, 22.)), c) * (1. - smoothstep(uP.x - .035, uP.x + .005, p.x)); }
+  else if (p.y < uO.y + .06) { vec2 d = p.xy - vec2(uO.x + .06, uO.y - (p.z > 0. ? .07 : .04)); float leque = risco(atan(d.y, -d.x) * 70.), reto = risco(p.x * 330. + p.y * 60.); r = mix(reto, leque, smoothstep(1.12, 1.2, p.y)) * smoothstep(.9, .98, p.y) * .8; }
   return r * .2;
 }`;
 
@@ -167,24 +172,33 @@ class Boneco {
     A('position', pos, 3); A('normal', nor, 3, true); A('skinIndex', ju, 4); A('skinWeight', pe, 4, true); A('som', som, 1, true); this.ativo = A('ativo', new Uint8Array(nv), 1, true).getAttribute('ativo');
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .5, metalness: 0, skinning: true });
+    const rep = c.rep;
     mat.onBeforeCompile = s => {
+      for (const [u, n] of [['uH', 'h'], ['uJ', 'joe'], ['uT', 'tor'], ['uO', 'o'], ['uC', 'cot'], ['uP', 'pun']]) s.uniforms[u] = { value: v(rep[n]) }; s.uniforms.uCab = { value: rep.cab[1] };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float som; attribute float ativo; varying float vSom; varying float vAtivo; varying vec3 vR;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSom = som; vAtivo = ativo; vR = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', FIBRAS).replace('#include <color_fragment>', `
-        float fb = fibras(vR); float ao = pow(clamp(mix(vSom, max(vSom, .74), smoothstep(1.6, 1.64, vR.y)) * 1.16, 0., 1.), 1.45);
+        float fb = fibras(vR); float ao = pow(clamp(mix(vSom, max(vSom, .74), smoothstep(uCab, uCab + .04, vR.y)) * 1.16, 0., 1.), 1.45);
         vec3 cinza = vec3(.47, .485, .51) * ao, quente = mix(vec3(.95, .13, .035), vec3(1., .3, .1), ao) * mix(.6, 1.05, ao);
         diffuseColor.rgb = mix(cinza, quente, clamp(vAtivo, 0., 1.)) * (1. - fb);`);
     };
+    if (this.pele) { this.corpo.remove(this.pele); this.pele.geometry.dispose(); this.pele.material.dispose(); this.pele.skeleton.dispose(); }
+    usarEsqueleto(rep);
     const m = this.pele = new THREE.SkinnedMesh(g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.bindMode = 'detached';
     this.ossos = Array.from({ length: 25 }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; return b; });
     m.bind(new THREE.Skeleton(this.ossos, this.ossos.map(() => new THREE.Matrix4())), new THREE.Matrix4()); this.corpo.add(m);
   }
   async carregar(url, aoAndar) {
+    const vez = this.vez = (this.vez || 0) + 1; this.arquivos = this.arquivos || {};
+    const buf = this.arquivos[url] || await this.baixar(url, aoAndar); this.arquivos[url] = buf;
+    if (vez !== this.vez) return; // outra escolha chegou antes de terminar
+    this.montarCorpo(buf); if (this.id) this.mostrar(this.id, this.destaque);
+  }
+  async baixar(url, aoAndar) {
     const r = await fetch(url); if (!r.ok) throw new Error('modelo ' + r.status);
     const partes = []; let lido = 0; const l = r.body.getReader();
     for (;;) { const { done, value } = await l.read(); if (done) break; partes.push(value); lido += value.length; aoAndar(lido); }
-    this.montarCorpo(await new Blob(partes).arrayBuffer());
-    if (this.id) this.mostrar(this.id, this.destaque);
+    return new Blob(partes).arrayBuffer();
   }
   destacar(musculos) {
     // O músculo principal fica laranja forte; os que ajudam, mais claros.
@@ -268,11 +282,11 @@ class Boneco {
     const caixa = new THREE.Box3();
     for (let i = 0; i < 8; i++) { const J = pose(m, i / 8); caixa.expandByPoint(J.topo); for (const l of [1, -1]) for (const k of ['o', 'cot', 'pun', 'palma', 'h', 'joe', 'tor']) caixa.expandByPoint(J[l][k]); }
     caixa.min.y = 0; caixa.max.y += m.sobe || 0;
-    this.centro = caixa.getCenter(V(0, 0, 0)); this.raio = caixa.getSize(V(0, 0, 0)).length() / 2 + .2;
+    this.centro = caixa.getCenter(V(0, 0, 0)); this.raio = caixa.getSize(V(0, 0, 0)).length() / 2 + .24;
     this.giro = (m.vista ?? 50) * Math.PI / 180; this.alt = .2; this.f = this.tocando ? 0 : .5; this.pintar();
   }
   virar(graus) { this.giro = graus * Math.PI / 180; this.pintar(); }
-  medir() { const w = this.tela.clientWidth, h = this.tela.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, 0, 22, w, h); /* sobe a cena: os botões ocupam a base */ this.pintar(); }
+  medir() { const w = this.tela.clientWidth, h = this.tela.clientHeight; if (!w || !h) return; this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.setViewOffset(w, h, 0, 34, w, h); /* sobe a cena: os botões ocupam a base */ this.pintar(); }
   pintar() {
     if (!this.mov || !this.pele) return;
     const J = pose(this.mov, this.f); this.vestir(J); if (this.cargaFn) this.cargaFn(J);

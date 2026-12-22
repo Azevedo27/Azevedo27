@@ -31,6 +31,6 @@ CC BY-SA 4.0 terms and this attribution:
 
 ## Adaptação
 
-`corpo.bin` é uma adaptação de `male_anatomy_mobile.glb` (ecorche-body 0.3.2), feita por `ferramentas/converter_modelo.py`:
-posições em 16 bits e mapa muscular reagrupado em 10 grupos com bordas suavizadas. Distribuído sob CC BY-SA 4.0
+`corpo.bin` e `corpo-feminino.bin` são adaptações de `male_anatomy_mobile.glb` e `female_anatomy_mobile.glb` (ecorche-body 0.3.2), feitas por `ferramentas/converter_modelo.py`:
+escala ajustada, posições em 16 bits e mapa muscular reagrupado em 10 grupos com bordas suavizadas. Distribuídos sob CC BY-SA 4.0
 (https://creativecommons.org/licenses/by-sa/4.0/).

@@ -1,6 +1,7 @@
 // Movimento de cada exercício: pose inicial (a) e final (b), em metros.
 // Eixos: x = lado direito do boneco, y = altura, z = frente.
 // q quadril | t inclinação do tronco em graus (90 = de bruços, -90 = de costas)
+// olhar: inclina só a cabeça, em graus (positivo = para a frente)
 // mao / pe: ponto que a mão ou o tornozelo alcança (o cotovelo ou joelho é calculado)
 // palma: direção dos dedos quando a mão está apoiada; normal: para onde a palma olha
 // pega (no movimento): prona, supina ou neutra | b, a: direção do braço e do antebraço | c, k: direção da coxa e da canela
@@ -20,7 +21,7 @@ function flexao(mx, polo) {
   return { a: pose(.56), b: pose(.23), solo: ['tapete'], vista: 60 };
 }
 const pj = y => { const r = reto(y, [0, .075, -.45], .434); return { q: r.q, t: r.t, c: r.dir, k: [0, .35, -1], mao: [.3, .055, .43], palma: [-.1, 0, 1], poloM: [1, .5, -.5], dedo: [0, .2, -1] }; };
-const DEITADO = { q: [0, .13, 0], t: -90, pe: [.12, .08, .42], poloP: [.1, 1, 0], mao: [.36, .05, .0], palma: [0, 0, 1], poloM: [1, 0, 0] };
+const DEITADO = { q: [0, .13, 0], t: -90, olhar: 0, pe: [.12, .08, .42], poloP: [.1, 1, 0], mao: [.36, .05, .0], palma: [0, 0, 1], poloM: [1, 0, 0] };
 const BANCO = { q: [0, .54, 0], t: -90, pe: [.22, .08, .38], poloP: [.2, 1, .5] };
 const SENTADO = { q: [0, .56, 0], t: -4, pe: [.14, .08, .42], poloP: [.1, 1, .6] };
 const QUATRO = { q: [0, .52, 0], t: 86, c: [0, -1, 0], k: [0, 0, -1], mao: [.22, .055, .46], palma: [0, 0, 1], poloM: [1, 0, -.3], dedo: [0, -.1, -1] };
@@ -95,8 +96,8 @@ const M = {
   stiff: { pega: 'prona', a: EMPE, b: { q: [0, .9, -.18], t: 74, b: [0, -1, .05], a: [0, -1, 0] }, peso: 'halteres', vista: 70 },
   stiffbarra: { pega: 'prona', a: { ...EMPE, a: [0, -1, .2] }, b: { q: [0, .9, -.18], t: 74, b: [0, -1, 0], a: [0, -1, -.02] }, peso: 'barra', vista: 70 },
   flexorape: { a: { ...EMPE, c: [.05, -1, .02], k: [0, -1, -.05], pe: null, peE: [-.1, .075, 0], dedoE: [-.12, 0, 1], mao: [.22, 1.25, .46], palma: [0, 1, .1], normal: [0, 0, 1], poloM: [.5, -1, 0] }, b: { k: [0, .1, -1], dedo: [0, -.9, -.4] }, solo: ['paredefrente'], peso: 'caneleira', vista: 65 },
-  ponte: { a: DEITADO, b: { q: [0, .4, -.1], t: -124 }, solo: ['tapete'], vista: 70 },
-  ponteunilateral: { a: { ...DEITADO, pe: null, c: [.05, .5, 1], k: [0, .45, 1], peE: [-.12, .08, .42], dedo: [0, 1, .3], dedoE: [0, 0, 1] }, b: { q: [0, .4, -.1], t: -124 }, solo: ['tapete'], vista: 70 },
+  ponte: { a: DEITADO, b: { q: [0, .4, -.1], t: -124, olhar: 34 }, solo: ['tapete'], vista: 70 },
+  ponteunilateral: { a: { ...DEITADO, pe: null, c: [.05, .5, 1], k: [0, .45, 1], peE: [-.12, .08, .42], dedo: [0, 1, .3], dedoE: [0, 0, 1] }, b: { q: [0, .4, -.1], t: -124, olhar: 34 }, solo: ['tapete'], vista: 70 },
   coice: { a: { ...QUATRO, cE: [0, -1, 0], kE: [0, 0, -1], dedoE: [0, -.1, -1] }, b: { c: [0, .1, -1], k: [0, 1, -.15], dedo: [0, .3, 1] }, solo: ['tapete'], vista: 70 },
   swing: { pega: 'prona', a: { ...EMPE, q: [0, .78, -.28], t: 58, pe: [.2, .08, 0], b: [-.25, -.85, -.6], a: [-.4, -.7, -.7], poloP: [.3, 0, 1] }, b: { q: [0, .92, 0], t: -2, b: [-.25, -.05, 1], a: [-.42, 0, 1] }, peso: 'kettlebell', vista: 65 },
 
