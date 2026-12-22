@@ -1,17 +1,29 @@
 // Guarda o que a pessoa faz: no navegador sempre e, dentro do Claude, também na conta dela.
 {
-const CH = 'treino-condominio-v1';
-const ler = () => { try { return JSON.parse(localStorage.getItem(CH)) || {}; } catch { return {}; } };
+const ler = () => { try { return JSON.parse(localStorage.getItem(Loja.chave)) || {}; } catch { return {}; } };
 const limpo = o => JSON.parse(JSON.stringify(o));
 
+// Dentro do Claude, a conta é a da própria pessoa. No site, quem responde é web/conta.js.
+async function fonteClaude() {
+  if (!window.claude?.use) return null;
+  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
+  const id = db && user && await user.id(); if (!id) return null;
+  const raiz = 'data/users/' + id, snap = await Promise.race([db.collection(raiz).get(), new Promise((_, r) => setTimeout(() => r('tempo'), 10000))]);
+  if (snap.metadata?.fromCache) throw new Error('sem conexão');
+  let est = null; const H = [];
+  for (const d of snap.docs) { const v = limpo(d.data()); if (d.id === 'estado') est = v; else H.push({ ...v, id: d.id }); }
+  return { est, H, doc: n => db.doc(raiz + '/' + n) };
+}
+
 const Loja = {
+  chave: 'treino-condominio-v1',
   S: null, H: [], apagar: [], nuvem: null, pronto: false, situacao: 'local',
   iniciar(padrao, quente) {
     const l = ler(), base = quente && (quente.S?.em || 0) >= (l.S?.em || 0) ? quente : l;
     this.S = { ...padrao, ...(base.S || {}) }; this.H = base.H || []; this.apagar = base.apagar || [];
   },
   foto() { return { S: this.S, H: this.H, apagar: this.apagar }; },
-  local() { try { localStorage.setItem(CH, JSON.stringify(this.foto())); } catch { /* navegador sem armazenamento */ } },
+  local() { try { localStorage.setItem(this.chave, JSON.stringify(this.foto())); } catch { /* navegador sem armazenamento */ } },
   salvar() { this.S.em = Date.now(); this.local(); clearTimeout(this.t); this.t = setTimeout(() => this.enviar(), 900); },
   novaSessao(s) { this.H.unshift({ ...s, novo: true }); this.salvar(); },
   tirarSessao(id) { this.H = this.H.filter(s => s.id !== id); this.apagar.push(id); this.salvar(); },
@@ -28,20 +40,19 @@ const Loja = {
     } catch { this.situacao = 'falha'; }
     this.ocupado = false; if (this.dnv) { this.dnv = false; this.enviar(); }
   },
+  // Verdadeiro quando não resta nada só neste aparelho.
+  async esvaziar() {
+    clearTimeout(this.t); for (let i = 0; this.ocupado && i < 25; i++) await new Promise(r => setTimeout(r, 200));
+    await this.enviar(); return !this.ocupado && !this.apagar.length && !this.H.some(s => s.novo) && (!this.S.em || this.S.em === this.enviado);
+  },
   async conectar(aoMudar) {
-    if (!window.claude?.use) return;
     try {
-      const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]);
-      const id = db && user && await user.id(); if (!id) return;
-      const raiz = 'data/users/' + id, col = db.collection(raiz);
-      const snap = await Promise.race([col.get(), new Promise((_, r) => setTimeout(() => r('tempo'), 10000))]);
-      if (snap.metadata?.fromCache) { this.situacao = 'falha'; return; }
-      let est = null; const nuvemH = [];
-      for (const d of snap.docs) { const v = limpo(d.data()); if (d.id === 'estado') est = v; else nuvemH.push({ ...v, id: d.id }); }
+      const f = await (window.Conta ? Conta.fonte() : fonteClaude()); if (!f) return;
+      const { est, H: nuvemH } = f;
       if (est && (est.em || 0) > (this.S.em || 0)) { this.S = { ...this.S, ...est }; this.enviado = est.em; }
       const novas = this.H.filter(s => s.novo && !nuvemH.some(n => n.id === s.id));
       this.H = [...novas, ...nuvemH.filter(s => !this.apagar.includes(s.id))].sort((a, b) => b.quando - a.quando);
-      this.nuvem = { doc: n => db.doc(raiz + '/' + n) }; this.pronto = true; this.situacao = 'conta'; this.local(); aoMudar(); this.enviar();
+      this.nuvem = f; this.pronto = true; this.situacao = 'conta'; this.local(); aoMudar(); this.enviar();
     } catch { this.situacao = 'falha'; }
   },
 };

@@ -20,10 +20,21 @@ Aplicativo de musculação que monta a ficha com os equipamentos da academia do 
 | `js/dadosusuario.js` | Gravação no navegador e na conta |
 | `js/app.js` | Telas |
 
+## Versão com login
+O mesmo app tem uma versão para site próprio, com entrada só por convite. Passo a passo em [INSTALACAO.md](INSTALACAO.md).
+
+| Arquivo | Conteúdo |
+|---|---|
+| `banco/esquema.sql` | Tabelas, convites e permissões (conferidas no servidor) |
+| `web/conta.js`, `web/config.json` | Telas de entrada, conta e administração; endereço público do projeto |
+| `ferramentas/montar_site.js` | Junta `app/` e `web/` em `site/` |
+| `testes/integracao/` | Supabase local em Docker, tentativas de burlar o acesso e percurso das telas |
+
 ## Decisões
+- O administrador precisa de verificação em duas etapas e não enxerga o treino dos outros.
 - A ficha sai de regras fixas, sem custo de uso. A IA entra só na identificação por imagem.
 - Do vídeo são extraídos alguns quadros no próprio aparelho; o vídeo inteiro não é enviado.
-- A identificação por imagem e a gravação na conta funcionam somente com o app publicado no Claude. Fora dele, os dados ficam no navegador e os equipamentos são marcados à mão.
+- A identificação por imagem e a gravação na conta funcionam somente com o app publicado no Claude. No site com login, a gravação é no Supabase e o administrador marca os equipamentos à mão.
 
 ## Licença do modelo 3D
 O corpo vem do pacote npm `ecorche-body` 0.3.2. A malha é do MakeHuman (CC0) e o mapa muscular é do Z-Anatomy / BodyParts3D (CC BY-SA 4.0). Os arquivos `corpo*.bin` são versões adaptadas, sob a mesma CC BY-SA 4.0. O crédito precisa continuar visível na tela. Detalhes em `app/modelo/LICENSE.md`.
@@ -32,4 +43,8 @@ O corpo vem do pacote npm `ecorche-body` 0.3.2. A malha é do MakeHuman (CC0) e 
 ```
 npx serve app
 node --test testes/*.test.js
+
+testes/integracao/ambiente.sh subir
+node --test testes/integracao/acesso.test.js && node testes/integracao/telas.js
+testes/integracao/ambiente.sh derrubar
 ```

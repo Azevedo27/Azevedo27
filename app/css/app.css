@@ -1,3 +1,8 @@
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(../fontes/barlow-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(../fontes/barlow-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(../fontes/barlow-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;font-display:swap;src:url(../fontes/barlow-semi-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;font-display:swap;src:url(../fontes/barlow-semi-condensed-latin-700-normal.woff2) format("woff2")}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1118);--ink:light-dark(#10182f,#eef1f8);--fraco:light-dark(#525c78,#a5aec4);--linha:light-dark(#d5dae6,#2c3448);--campo:light-dark(#f1f3f8,#1a2030);--cobalto:light-dark(#1f47c9,#17349a);--acao:light-dark(#d4300f,#ff5a3c);--sobre-acao:light-dark(#fff,#1a0702);--sel:light-dark(#1f47c9,#8ea8ff);--sobre-sel:light-dark(#fff,#0b1536);--palco:light-dark(#e6e8ec,#3a404d);--amarelo:#ffc928}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}

@@ -12,9 +12,13 @@ let boneco, form, exSel = 'agachamento', view = 'treino', fimDescanso = 0, som;
 const S = () => Loja.S, dia = () => S().ficha.dias[S().dia] || S().ficha.dias[0], item = () => dia().itens[Math.min(S().ex, dia().itens.length - 1)];
 
 function padrao() {
-  const cfg = { equip: EQUIPAMENTOS.filter(e => e.tipico).map(e => e.id), objetivo: 'hipertrofia', nivel: 1, dias: 3, minutos: 45, restricoes: [] };
+  const cfg = { equip: window.Conta ? [...Conta.equip] : EQUIPAMENTOS.filter(e => e.tipico).map(e => e.id), objetivo: 'hipertrofia', nivel: 1, dias: 3, minutos: 45, restricoes: [] };
   return { cfg, giro: 0, ficha: Gerador.gerar(cfg), corpo: 'masculino', dia: 0, ex: 0, rascunho: {}, inicio: 0, em: 0 };
 }
+
+// No site, os equipamentos são os que o administrador cadastrou.
+function acertarEquip() { if (window.Conta) { S().cfg.equip = [...Conta.equip]; if (form) form.equip = [...Conta.equip]; } }
+const fichaVelha = () => window.Conta && S().ficha.dias.some(d => d.itens.some(i => EX[i.id].equip.some(q => !Conta.equip.includes(q))));
 
 /* ---------- boneco ---------- */
 function palco(onde, id) {
@@ -71,6 +75,7 @@ function telaTreino() {
   const d = dia(), i = item(), x = EX[i.id], n = d.itens.indexOf(i), ss = series(i), carga = x.tipo === 'c', un = unidade(x, i);
   $('dias').innerHTML = S().ficha.dias.map((q, k) => `<button type="button" data-d="${k}" aria-pressed="${q === d}" aria-label="Treino ${q.letra}: ${q.nome}">${q.letra}</button>`).join('');
   $('dia-info').innerHTML = `<h3>${d.nome}</h3><span class="nota">Cerca de ${Gerador.minutosDia(d)} min, com 5 de aquecimento. ${OBJETIVOS[S().cfg.objetivo].nome}, ${NIVEIS[S().cfg.nivel].toLowerCase()}.</span>`;
+  if (fichaVelha()) $('dia-info').innerHTML += '<p class="dica">Os equipamentos da academia mudaram e sua ficha usa algum que não está mais disponível. <a href="#montar">Montar de novo</a></p>';
   $('fila').innerHTML = d.itens.map((q, k) => `<button type="button" data-i="${k}" aria-pressed="${k === n}" class="${feito(q) ? 'feito' : ''}">${EX[q.id].nome}</button>`).join('');
   const u = ultimas(i.id), g = !i.minutos && Gerador.sugestao(i, u);
   const alvo = i.minutos ? `${i.minutos} minutos` : un === 's' ? `${i.min} a ${i.max} segundos` : `${i.min} a ${i.max} repetições`;
@@ -159,7 +164,8 @@ function avisar(texto, rot, fn) {
 const opcoes = (id, tipo, lista, sel) => $(id).innerHTML = lista.map(([v, t]) => `<label><input type="${tipo}" id="${id}-${v}" name="${id}" value="${v}" ${sel(v) ? 'checked' : ''}><span>${t}</span></label>`).join('');
 function telaMontar() {
   form = form || copia(S().cfg);
-  $('equip').innerHTML = EQUIPAMENTOS.map(e => `<label><input type="checkbox" id="eq-${e.id}" name="equip" value="${e.id}" ${form.equip.includes(e.id) ? 'checked' : ''}><span>${e.nome}<small>${e.dica}</small></span></label>`).join('');
+  if (window.Conta) $('nota-equip').textContent = 'Lista cadastrada pelo administrador, igual para todos.';
+  $('equip').innerHTML = window.Conta ? EQUIPAMENTOS.filter(e => form.equip.includes(e.id)).map(e => `<p>${e.nome}</p>`).join('') || '<p>Nenhum. A ficha usa só o peso do corpo.</p>' : EQUIPAMENTOS.map(e => `<label><input type="checkbox" id="eq-${e.id}" name="equip" value="${e.id}" ${form.equip.includes(e.id) ? 'checked' : ''}><span>${e.nome}<small>${e.dica}</small></span></label>`).join('');
   opcoes('corpo', 'radio', Object.entries(CORPOS).map(([k, c]) => [k, c[0]]), v => v === S().corpo);
   opcoes('objetivo', 'radio', Object.entries(OBJETIVOS).map(([k, o]) => [k, o.nome]), v => v === form.objetivo);
   opcoes('nivel', 'radio', Object.entries(NIVEIS), v => +v === form.nivel);
@@ -172,7 +178,7 @@ const previa = () => { const n = Gerador.disponiveis(form).length; $('previa').t
 $('form').onchange = e => {
   if (e.target.name === 'corpo') { S().corpo = e.target.value; Loja.salvar(); return avisar(`Boneco ${e.target.value} selecionado.`, 'Ver treino', () => { location.hash = 'treino'; }); }
   const f = new FormData($('form'));
-  form = { equip: f.getAll('equip'), objetivo: f.get('objetivo'), nivel: +f.get('nivel'), dias: +f.get('numdias'), minutos: +f.get('minutos'), restricoes: f.getAll('restricoes') }; previa();
+  form = { equip: window.Conta ? [...Conta.equip] : f.getAll('equip'), objetivo: f.get('objetivo'), nivel: +f.get('nivel'), dias: +f.get('numdias'), minutos: +f.get('minutos'), restricoes: f.getAll('restricoes') }; previa();
 };
 $('form').onsubmit = e => {
   e.preventDefault();
@@ -231,7 +237,7 @@ $('lista').onclick = e => { const b = e.target.closest('[data-x]'); if (b) { exS
 const volume = s => s.itens.reduce((t, i) => t + (i.un === 'reps' ? i.series.reduce((a, q) => a + q.carga * q.reps, 0) : 0), 0);
 const segunda = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
 const data = (t, o = { weekday: 'short', day: '2-digit', month: '2-digit' }) => new Date(t).toLocaleDateString('pt-BR', o);
-const ONDE = { conta: 'Salvo na sua conta do Claude.', local: 'Salvo neste navegador.', falha: 'Salvo só neste navegador por enquanto; a conta não respondeu.' };
+const ONDE = { conta: 'Salvo na sua conta.', local: 'Salvo neste navegador.', falha: 'Salvo só neste navegador por enquanto; a conta não respondeu.' };
 function telaHistorico() {
   const H = Loja.H;
   if (!H.length) { $('historico').innerHTML = '<h2>Histórico</h2><p>Aqui vão aparecer suas cargas, a frequência por semana e a exportação para Excel.</p><p>Marque as séries durante o treino e toque em Concluir treino.</p><a class="botao" href="#treino" style="text-decoration:none">Ir para o treino</a>'; return; }
@@ -269,7 +275,9 @@ $('historico').onclick = e => {
 
 /* ---------- navegação ---------- */
 const TELAS = { treino: telaTreino, montar: telaMontar, exercicios: telaExercicios, historico: telaHistorico };
+if (window.Conta) TELAS.conta = () => Conta.tela($('v-conta'));
 function mostrar() {
+  if (!Loja.S) return; // ainda na tela de entrada
   const v = location.hash.slice(1), nova = TELAS[v] ? v : 'treino', mudou = nova !== view; view = nova;
   for (const k in TELAS) $('v-' + k).hidden = k !== view;
   document.querySelectorAll('.topo nav a').forEach(a => a.hash === '#' + view ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -280,8 +288,9 @@ addEventListener('hashchange', mostrar);
 const hot = window.claude?.hot;
 const comecar = q => {
   Loja.iniciar(padrao(), q?.S ? q : null); form = q?.form; hot?.snapshot?.(() => copia({ ...Loja.foto(), form: form || null }));
-  mostrar();
-  Loja.conectar(() => { const a = document.activeElement; if (!(a && a.matches('input') && !['treino', 'historico'].includes(view))) { if (view !== 'montar') mostrar(); else { form = copia(S().cfg); telaMontar(); } } });
+  acertarEquip(); mostrar();
+  Loja.conectar(() => { acertarEquip(); const a = document.activeElement; if (!(a && a.matches('input') && !['treino', 'historico'].includes(view)) && view !== 'conta') { if (view !== 'montar') mostrar(); else { form = copia(S().cfg); telaMontar(); } } });
 };
-hot?.ready ? hot.ready(comecar) : comecar(hot?.data);
+window.App = { avisar, acertarEquip };
+if (window.Conta) Conta.iniciar().then(() => comecar()); else hot?.ready ? hot.ready(comecar) : comecar(hot?.data);
 }
