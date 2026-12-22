@@ -14,7 +14,7 @@ const rpc = async (f, a) => ok(await db.rpc(f, a));
 const TEXTO_TERMO = `<p>Este app guarda seu nome, e-mail, ficha de treino, cargas, histórico e as regiões do corpo que você pedir para poupar. Essa última informação pode revelar algo sobre sua saúde, por isso pedimos sua autorização.</p>
 <ul><li><b>Para quê:</b> só para montar e acompanhar o seu treino.</li>
 <li><b>Quem vê:</b> no app, só você vê seu treino. O administrador vê seu nome, seu e-mail e se a conta está ativa. Quem mantém o banco de dados tem acesso técnico a ele e se compromete a não consultar treinos.</li>
-<li><b>Onde fica:</b> no Supabase, serviço que hospeda o banco e o login. O site fica no GitHub.</li>
+<li><b>Onde fica:</b> no Supabase, serviço que hospeda o banco e o login, em servidores nos Estados Unidos. O site fica no GitHub.</li>
 <li><b>Seus direitos:</b> em Conta, você pode baixar seus dados ou excluir tudo quando quiser.</li>
 <li><b>Menores de 18 anos:</b> só com autorização e acompanhamento do responsável.</li></ul>
 <p>O app não substitui a orientação de um médico ou profissional de educação física.</p>`;
