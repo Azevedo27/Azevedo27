@@ -70,6 +70,15 @@ test('bloqueio vale na hora, mesmo com sessão aberta', async () => {
   await rpc('definir_ativo', { p_id: idBia, p_ativo: false }, adm); for (const t of ['estado', 'sessoes', 'academia']) nada(await ler(t, bia)); negado(await ch('/rest/v1/sessoes', { t: bia, b: { id: 's9', dados: {} } }));
   await rpc('definir_ativo', { p_id: idBia, p_ativo: true }, adm); assert.equal((await ler('estado', bia)).j.length, 1);
 });
+test('quem ativa duas etapas não entra só com a senha, e há teto de treinos', async () => {
+  const f = await ch('/auth/v1/factors', { t: bia, b: { factor_type: 'totp', friendly_name: 'c' } }), d = await ch(`/auth/v1/factors/${f.j.id}/challenge`, { t: bia });
+  const forte = (await ch(`/auth/v1/factors/${f.j.id}/verify`, { t: bia, b: { challenge_id: d.j.id, code: totp(f.j.totp.secret) } })).j.access_token; assert.ok(forte);
+  const so = (await ch('/auth/v1/token?grant_type=password', { b: { email: mail('bia'), password: SENHA } })).j.access_token; assert.ok(so);
+  for (const t of ['estado', 'sessoes', 'academia']) nada(await ler(t, so)); negado(await ch('/rest/v1/sessoes', { t: so, b: { id: 's5', dados: {} } })); negado(await rpc('excluir_minha_conta', {}, so));
+  assert.equal((await ler('estado', forte)).j.length, 1);
+  sql(`insert into public.sessoes select '${idBia}', 's' || (900000 + g), '{}' from generate_series(1, 2999) g`);
+  negado(await ch('/rest/v1/sessoes', { t: forte, b: { id: 's7', dados: {} } })); assert.ok((await ch('/rest/v1/sessoes', { t: forte, b: { id: 's1', dados: { x: 2 } }, h: { prefer: 'resolution=merge-duplicates' } })).s < 300);
+});
 test('excluir a conta apaga os dados', async () => {
   assert.ok((await rpc('excluir_minha_conta', {}, ana)).s < 300); assert.ok((await rpc('remover_usuario', { p_id: idBia }, adm)).s < 300);
   assert.equal(sql(`select count(*) from public.estado where user_id in ('${idAna}','${idBia}')`) + sql(`select count(*) from public.sessoes where user_id in ('${idAna}','${idBia}')`) + sql(`select count(*) from auth.users where id in ('${idAna}','${idBia}')`), '000');

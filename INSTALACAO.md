@@ -28,4 +28,5 @@ O e-mail padrão do Supabase só entrega à equipe do projeto. Para “Esqueci m
 
 ## Se algo der errado
 - **Perdeu o celular do autenticador:** no SQL Editor, execute `delete from auth.mfa_factors where user_id = (select id from auth.users where email = 'seu-email@exemplo.com');` e entre de novo para cadastrar outro.
+- **Morador que ativou as duas etapas perdeu o celular:** o mesmo comando acima, com o e-mail dele. Confirme antes, por telefone ou pessoalmente, que o pedido é dele.
 - **Projeto pausado:** no plano gratuito, o Supabase pausa projetos sem uso por cerca de uma semana. Reative no painel.

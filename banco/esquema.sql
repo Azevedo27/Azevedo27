@@ -43,8 +43,22 @@ $$ select coalesce(auth.jwt() ->> 'aal', '') = 'aal2' $$;
 create or replace function privado.eh_admin() returns boolean language sql stable security definer set search_path = '' as
 $$ select privado.aal2() and exists (select 1 from public.perfis p where p.id = auth.uid() and p.ativo and p.papel = 'admin') $$;
 
+-- Quem ativou as duas etapas precisa delas em toda sessão: só a senha não basta.
+create or replace function privado.sessao_forte() returns boolean language sql stable security definer set search_path = '' as
+$$ select privado.aal2() or not exists (select 1 from auth.mfa_factors f where f.user_id = auth.uid() and f.status = 'verified') $$;
+
 create or replace function privado.liberado() returns boolean language sql stable security definer set search_path = '' as
-$$ select exists (select 1 from public.perfis p where p.id = auth.uid() and p.ativo and p.consentiu_em is not null and (p.papel <> 'admin' or privado.aal2())) $$;
+$$ select privado.sessao_forte() and exists (select 1 from public.perfis p where p.id = auth.uid() and p.ativo and p.consentiu_em is not null and (p.papel <> 'admin' or privado.aal2())) $$;
+
+-- Teto por pessoa, para uma conta não encher o banco de todos.
+create or replace function privado.limitar_sessoes() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if (select count(*) from public.sessoes s where s.user_id = new.user_id) >= 3000
+    and not exists (select 1 from public.sessoes s where s.user_id = new.user_id and s.id = new.id) then raise exception 'Limite de treinos guardados atingido.'; end if;
+  return new;
+end $$;
+drop trigger if exists limitar on public.sessoes;
+create trigger limitar before insert on public.sessoes for each row execute function privado.limitar_sessoes();
 
 create or replace function privado.exigir_admin() returns void language plpgsql stable set search_path = '' as
 $$ begin if not coalesce(privado.eh_admin(), false) then raise exception 'Acesso só para o administrador.' using errcode = '42501'; end if; end $$;
@@ -94,7 +108,7 @@ create or replace function public.ver_convite(p_convite text) returns table (ema
 $$ select c.email, c.nome from public.convites c where c.hash = privado.resumo(p_convite) and c.expira_em > now() $$;
 
 create or replace function public.aceitar_termo(p_termo text) returns void language sql security definer set search_path = '' as
-$$ update public.perfis set termo = left(p_termo, 20), consentiu_em = now() where id = auth.uid() and ativo $$;
+$$ update public.perfis set termo = left(p_termo, 20), consentiu_em = now() where id = auth.uid() and ativo and privado.sessao_forte() $$;
 
 create or replace function public.definir_ativo(p_id uuid, p_ativo boolean) returns void language plpgsql security definer set search_path = '' as $$
 begin
@@ -113,6 +127,7 @@ end $$;
 -- Vale também para quem está bloqueado: a pessoa sempre pode apagar os próprios dados.
 create or replace function public.excluir_minha_conta() returns void language plpgsql security definer set search_path = '' as $$
 begin
+  if not coalesce(privado.sessao_forte(), false) then raise exception 'Confirme a verificação em duas etapas.' using errcode = '42501'; end if;
   if exists (select 1 from public.perfis where id = auth.uid() and papel = 'admin') then raise exception 'A conta do administrador não pode ser excluída pelo app.'; end if;
   delete from auth.users where id = auth.uid();
 end $$;

@@ -73,8 +73,8 @@ const feito = i => { const s = S().rascunho[i.id]; return !!s && s.every(x => x.
 
 function telaTreino() {
   const d = dia(), i = item(), x = EX[i.id], n = d.itens.indexOf(i), ss = series(i), carga = x.tipo === 'c', un = unidade(x, i);
-  $('dias').innerHTML = S().ficha.dias.map((q, k) => `<button type="button" data-d="${k}" aria-pressed="${q === d}" aria-label="Treino ${q.letra}: ${q.nome}">${q.letra}</button>`).join('');
-  $('dia-info').innerHTML = `<h3>${d.nome}</h3><span class="nota">Cerca de ${Gerador.minutosDia(d)} min, com 5 de aquecimento. ${OBJETIVOS[S().cfg.objetivo].nome}, ${NIVEIS[S().cfg.nivel].toLowerCase()}.</span>`;
+  $('dias').innerHTML = S().ficha.dias.map((q, k) => `<button type="button" data-d="${k}" aria-pressed="${q === d}" aria-label="Treino ${esc(q.letra)}: ${esc(q.nome)}">${esc(q.letra)}</button>`).join('');
+  $('dia-info').innerHTML = `<h3>${esc(d.nome)}</h3><span class="nota">Cerca de ${Gerador.minutosDia(d)} min, com 5 de aquecimento. ${OBJETIVOS[S().cfg.objetivo].nome}, ${NIVEIS[S().cfg.nivel].toLowerCase()}.</span>`;
   if (fichaVelha()) $('dia-info').innerHTML += '<p class="dica">Os equipamentos da academia mudaram e sua ficha usa algum que não está mais disponível. <a href="#montar">Montar de novo</a></p>';
   $('fila').innerHTML = d.itens.map((q, k) => `<button type="button" data-i="${k}" aria-pressed="${k === n}" class="${feito(q) ? 'feito' : ''}">${EX[q.id].nome}</button>`).join('');
   const u = ultimas(i.id), g = !i.minutos && Gerador.sugestao(i, u);
@@ -246,7 +246,7 @@ function telaHistorico() {
   $('historico').innerHTML = `<h2>Histórico</h2>
     <div class="numeros"><div><span class="num">${mes.length}</span>treinos em 4 semanas</div><div><span class="num">${br(mes.reduce((t, s) => t + volume(s), 0) / 1000)}</span>toneladas levantadas em 4 semanas</div><div><span class="num">${sem[7].n}/${S().cfg.dias}</span>nesta semana</div></div>
     <h3>Treinos por semana</h3><div class="semanas">${sem.map(s => `<div>${s.n || ''}<i style="height:${s.n / topo * 75}%"></i>${data(s.d, { day: '2-digit', month: '2-digit' })}</div>`).join('')}</div>
-    <h3>Sessões</h3>${H.map(s => `<details class="sessao"><summary><span><b>${esc(data(s.quando))}</b> ${esc(s.letra)}, ${esc(s.nome)}</span><span class="nota">${s.minutos ? s.minutos + ' min' : ''}</span></summary><ul>${s.itens.map(i => `<li>${esc(EX[i.id]?.nome || i.id)}: ${i.series.map(q => (q.carga ? br(q.carga) + ' kg × ' : '') + br(q.reps) + (i.un === 'reps' ? '' : ' ' + i.un)).join(', ')}</li>`).join('')}</ul><button type="button" class="botao vazio" data-del="${esc(s.id)}">Excluir sessão</button></details>`).join('')}
+    <h3>Sessões</h3>${H.map(s => `<details class="sessao"><summary><span><b>${esc(data(s.quando))}</b> ${esc(s.letra)}, ${esc(s.nome)}</span><span class="nota">${s.minutos ? br(s.minutos) + ' min' : ''}</span></summary><ul>${s.itens.map(i => `<li>${esc(EX[i.id]?.nome || i.id)}: ${i.series.map(q => (q.carga ? br(q.carga) + ' kg × ' : '') + br(q.reps) + (i.un === 'reps' ? '' : ' ' + esc(i.un))).join(', ')}</li>`).join('')}</ul><button type="button" class="botao vazio" data-del="${esc(s.id)}">Excluir sessão</button></details>`).join('')}
     <div class="acoes"><button type="button" class="botao" id="exportar">Exportar para Excel (CSV)</button><span class="nota">${ONDE[Loja.situacao]}</span></div>`;
 }
 // Uma linha por série: formato direto para o Power Query e o Power BI.

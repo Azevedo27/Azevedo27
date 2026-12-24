@@ -9,7 +9,7 @@ const origem = new URL(cfg.url).origin, S = path.resolve(process.argv[2] || R + 
 fs.rmSync(S, { recursive: true, force: true }); fs.cpSync(R + '/app', S, { recursive: true });
 for (const f of ['conta.js', 'conta.css', 'supabase.js', 'supabase-LICENSE.txt']) fs.copyFileSync(`${R}/web/${f}`, `${S}/${f}`);
 fs.writeFileSync(S + '/config.js', `window.CONFIG = ${JSON.stringify({ url: origem, chave: cfg.chave })};\n`); fs.writeFileSync(S + '/.nojekyll', '');
-const csp = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${origem}; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${origem} https://api.pwnedpasswords.com; base-uri 'none'; form-action 'none'`;
 let h = fs.readFileSync(S + '/index.html', 'utf8');
 h = h.replace(/<meta name="claude:search"[^>]*>\n/, '').replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="no-referrer">\n<meta name="robots" content="noindex">`)
   .replace('</head>', '<link rel="stylesheet" href="conta.css">\n</head>').replace('<script src="js/app.js">', '<script src="supabase.js"></script>\n<script src="config.js"></script>\n<script src="conta.js"></script>\n<script src="js/app.js">');

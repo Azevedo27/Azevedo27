@@ -19,6 +19,16 @@ const TEXTO_TERMO = `<p>Este app guarda seu nome, e-mail, ficha de treino, carga
 <li><b>Menores de 18 anos:</b> só com autorização e acompanhamento do responsável.</li></ul>
 <p>O app não substitui a orientação de um médico ou profissional de educação física.</p>`;
 
+// Recusa senha que já apareceu em vazamentos. Só os 5 primeiros caracteres do resumo saem do aparelho; a senha nunca.
+async function conferirVazada(senha) {
+  let lista = '', h;
+  try {
+    h = [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(senha)))].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const r = await fetch('https://api.pwnedpasswords.com/range/' + h.slice(0, 5), { headers: { 'Add-Padding': 'true' }, signal: AbortSignal.timeout(5000) }); if (r.ok) lista = await r.text();
+  } catch { return; } // serviço fora do ar não impede o cadastro
+  if (lista.split(/\r?\n/).some(l => { const [s, n] = l.split(':'); return s === h.slice(5) && +n > 0; })) throw { code: 'P0001', message: 'Esta senha já apareceu em vazamentos na internet. Escolha outra, por exemplo uma frase com várias palavras.' };
+}
+
 /* ---------- entrada ---------- */
 const campo = (id, rot, tipo, mais = '') => `<label for="${id}">${rot}<input id="${id}" name="${id}" type="${tipo}" required ${mais}></label>`;
 const SENHA = (rot, novo) => campo('senha', rot, 'password', novo ? 'minlength="10" maxlength="72" autocomplete="new-password"' : 'autocomplete="current-password"');
@@ -49,6 +59,7 @@ async function telaConvite() {
   if (!c) { convite = ''; return telaLogin('Este convite já foi usado ou venceu. Se você já criou a conta, entre com sua senha.'); }
   const f = tela(`<h2>Olá, ${esc(c.nome)}!</h2><p>Você recebeu um convite. Crie sua senha para entrar.</p>${campo('email', 'E-mail', 'email', `readonly autocomplete="username" value="${esc(c.email)}"`)}${SENHA('Crie uma senha (mínimo de 10 caracteres)', true)}${enviar('Criar conta')}<button type="button" class="link" id="tenho">Já tenho conta</button>`,
     async d => {
+      await conferirVazada(d.get('senha'));
       const r = ok(await db.auth.signUp({ email: c.email, password: d.get('senha'), options: { data: { convite } } })); convite = '';
       if (!r.session) return telaLogin('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.', c.email);
       await passo();
@@ -60,13 +71,14 @@ const telaCodigo = fator => tela(`<h2>Verificação em duas etapas</h2><p>Abra o
 async function telaAtivar() {
   for (const f of ok(await db.auth.mfa.listFactors()).all.filter(f => f.status !== 'verified')) ok(await db.auth.mfa.unenroll({ factorId: f.id }));
   const n = ok(await db.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Celular', issuer: 'Treino no condomínio' }));
-  tela(`<h2>Proteja sua conta</h2><p>O administrador entra com senha e um código do celular. Leia a imagem com um aplicativo autenticador, como Google Authenticator ou Microsoft Authenticator.</p><img class="qr" alt="Código QR para o aplicativo autenticador" src="${esc(n.totp.qr_code)}"><p class="nota">Está no próprio celular? Digite esta chave no autenticador:<br><code>${esc(n.totp.secret)}</code></p>${CODIGO}${enviar('Ativar')}${SAIR}`,
-    async d => { ok(await db.auth.mfa.challengeAndVerify({ factorId: n.id, code: d.get('codigo').replace(/\s/g, '') })); await passo(); });
+  tela(`<h2>Proteja sua conta</h2><p>${perfil.papel === 'admin' ? 'O administrador entra' : 'Você passará a entrar'} com senha e um código do celular. Leia a imagem com um aplicativo autenticador, como Google Authenticator ou Microsoft Authenticator.</p><img class="qr" alt="Código QR para o aplicativo autenticador" src="${esc(n.totp.qr_code)}"><p class="nota">Está no próprio celular? Digite esta chave no autenticador:<br><code>${esc(n.totp.secret)}</code></p>${CODIGO}${enviar('Ativar')}${perfil.papel === 'admin' ? SAIR : '<button type="button" class="link" id="agora-nao">Agora não</button>'}`,
+    async d => { ok(await db.auth.mfa.challengeAndVerify({ factorId: n.id, code: d.get('codigo').replace(/\s/g, '') })); sessionStorage.removeItem('ativar2'); await passo(); });
+  if ($('agora-nao')) $('agora-nao').onclick = () => { sessionStorage.removeItem('ativar2'); tentar(); };
 }
 const telaTermo = () => tela(`<h2>Antes de começar</h2>${TEXTO_TERMO}<label class="marca"><input type="checkbox" name="aceito" required> Li e autorizo o uso dos meus dados, inclusive os de saúde, para montar meu treino.</label>${enviar('Aceitar e continuar')}${SAIR}`,
   async () => { await rpc('aceitar_termo', { p_termo: TERMO }); await passo(); });
 const telaNovaSenha = () => tela(`<h2>Crie a nova senha</h2><input type="email" autocomplete="username" value="${esc(perfil.email)}" readonly hidden>${SENHA('Nova senha (mínimo de 10 caracteres)', true)}${enviar('Salvar senha')}${SAIR}`,
-  async d => { ok(await db.auth.updateUser({ password: d.get('senha') })); recuperando = false; await passo(); });
+  async d => { await conferirVazada(d.get('senha')); ok(await db.auth.updateUser({ password: d.get('senha') })); recuperando = false; await passo(); });
 
 // Decide o que falta para liberar o app. O servidor confere tudo de novo a cada pedido.
 async function passo() {
@@ -79,7 +91,7 @@ async function passo() {
   const a = ok(await db.auth.mfa.getAuthenticatorAssuranceLevel()); aal = a.currentLevel;
   if (a.nextLevel === 'aal2' && aal !== 'aal2') return telaCodigo(ok(await db.auth.mfa.listFactors()).totp[0]);
   if (recuperando) return telaNovaSenha();
-  if (perfil.papel === 'admin' && aal !== 'aal2') return telaAtivar();
+  if ((perfil.papel === 'admin' || sessionStorage.getItem('ativar2')) && aal !== 'aal2') return telaAtivar();
   if (!perfil.consentiu_em) return telaTermo();
   Conta.equip = ok(await db.from('academia').select('equip').single()).equip;
   $('porta').remove(); document.body.classList.remove('fora'); Loja.chave = 'treino-condominio-' + perfil.id; fim();
@@ -105,9 +117,15 @@ async function telaConta(v) {
     ${adm ? `<section><h3>Convidar pessoa</h3><form id="convidar" class="linha"><label for="c-nome">Nome<input id="c-nome" name="nome" required maxlength="80" autocomplete="off"></label><label for="c-email">E-mail<input id="c-email" name="email" type="email" required maxlength="200" autocomplete="off"></label><button class="botao" type="submit">Gerar convite</button></form><div id="link" aria-live="polite"></div></section>
     <section><h3>Pessoas</h3><div id="pessoas"><p class="nota">Carregando…</p></div></section>
     <section><h3>Equipamentos da academia</h3><p class="nota">Vale para todos. Quem já tem ficha recebe o aviso para montar de novo, se precisar.</p><form id="f-equip"><div class="grade">${EQUIPAMENTOS.map(e => `<label><input type="checkbox" name="equip" value="${e.id}" ${Conta.equip.includes(e.id) ? 'checked' : ''}><span>${e.nome}<small>${e.dica}</small></span></label>`).join('')}</div><div class="acoes"><button class="botao" type="submit">Salvar equipamentos</button></div></form></section>` : ''}
+    ${adm ? '' : `<section><h3>Segurança</h3><p>${aal === 'aal2' ? 'A verificação em duas etapas está ativa.' : 'Proteja sua conta com um código do celular, além da senha.'}</p><button type="button" class="botao vazio" id="duas">${aal === 'aal2' ? 'Desativar duas etapas' : 'Ativar duas etapas'}</button></section>`}
     <section><h3>Seus dados</h3><div class="acoes"><button type="button" class="botao vazio" id="baixar">Baixar meus dados</button><button type="button" class="botao vazio" id="sair">Sair</button>${adm ? '' : '<button type="button" class="botao vazio" id="excluir">Excluir minha conta</button>'}</div>
     <details><summary>Privacidade</summary>${TEXTO_TERMO}</details></section></div>`;
   $('sair').onclick = sair; if (!adm) $('excluir').onclick = excluir;
+  if (!adm) $('duas').onclick = async () => {
+    if (aal !== 'aal2') { sessionStorage.setItem('ativar2', '1'); return location.reload(); }
+    if (!confirm('Desativar a verificação em duas etapas? Sua conta ficará protegida só pela senha.')) return;
+    try { for (const f of ok(await db.auth.mfa.listFactors()).all) ok(await db.auth.mfa.unenroll({ factorId: f.id })); await db.auth.refreshSession(); location.reload(); } catch (e) { falhou(e); }
+  };
   $('baixar').onclick = () => { const a = document.createElement('a'), u = a.href = URL.createObjectURL(new Blob([JSON.stringify({ perfil, preferencias: Loja.S, sessoes: Loja.H.map(({ novo, ...s }) => s) }, null, 2)], { type: 'application/json' })); a.download = 'meus-dados-de-treino.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1e4); };
   if (!adm) return;
   $('convidar').onsubmit = async e => {
